@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+
+<body>
+    <h3>Admin Test</h3>
+    <button onclick="call('api/auth/login.php', {roll_no:'admin', password:'admin123'})">1. Login</button>
+    <button onclick="call('api/admin/create_quiz.php', {title:'Test Quiz', duration_minutes:10, is_active:1})">2. Create
+        Quiz</button>
+    <button
+        onclick="call('api/admin/add_question.php', {quiz_id:1, question_text:'2 + 2 kitna hota hai?', option_a:'3', option_b:'4', option_c:'5', option_d:'6', correct_option:'B', marks:1})">2b.
+        Add Question</button>
+    <button onclick="call('api/admin/add_student.php', {name:'Rahul Kumar', roll_no:'101', password:'1234'})">2c. Add
+        Student</button>
+    <button onclick="call('api/auth/logout.php', {})">3. Logout</button>
+    <pre id="out"></pre>
+
+    <script>
+        async function call(url, body) {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            });
+            document.getElementById('out').textContent = JSON.stringify(await res.json(), null, 2);
+        }
+    </script>
+</body>
+
+</html>

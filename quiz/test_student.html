@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <h3>Student Test</h3>
+  <button onclick="call('api/auth/login.php', 'POST', {roll_no:'101', password:'1234'})">1. Student Login</button>
+  <button onclick="call('api/student/list_quizzes.php', 'GET')">2. List Quizzes</button>
+  <button onclick="call('api/student/start_quiz.php', 'POST', {quiz_id:1})">2b. Start Quiz</button>
+  <button onclick="call('api/student/submit_quiz.php', 'POST', {attempt_id:2, answers:{'1':'B'}})">2c. Submit Quiz</button>
+  <button onclick="call('api/admin/create_quiz.php', 'POST', {title:'Hack', duration_minutes:5})">3. Admin API try karo (fail hona chahiye)</button>
+  <button onclick="call('api/auth/logout.php', 'POST', {})">4. Logout</button>
+  <pre id="out"></pre>
+
+    <script>
+    async function call(url, method, body) {
+      const opts = {method};
+      if (method === 'POST') {
+        opts.headers = {'Content-Type': 'application/json'};
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(url, opts);
+      const text = await res.text();
+      document.getElementById('out').textContent = 'HTTP ' + res.status + '\n\n' + text;
+    }
+  </script>
+</body>
+</html>

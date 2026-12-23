@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <h3>Login Test</h3>
+  <input id="roll" placeholder="Roll no" value="admin"><br><br>
+  <input id="pass" type="password" placeholder="Password" value="admin123"><br><br>
+  <button onclick="login()">Login</button>
+  <pre id="out"></pre>
+
+  <script>
+    async function login() {
+      const res = await fetch('api/auth/login.php', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          roll_no: document.getElementById('roll').value,
+          password: document.getElementById('pass').value
+        })
+      });
+      document.getElementById('out').textContent = JSON.stringify(await res.json(), null, 2);
+    }
+  </script>
+</body>
+</html>
