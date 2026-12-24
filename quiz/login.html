@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quiz System - Login</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex;
+      align-items: center; justify-content: center;
+      font-family: Arial, sans-serif; background: #eef2f7;
+    }
+    .card {
+      width: 100%; max-width: 380px; background: #fff;
+      padding: 32px; border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    h2 { margin: 0 0 4px; text-align: center; color: #1f2d3d; }
+    p.sub { margin: 0 0 24px; text-align: center; color: #6b7785; font-size: 14px; }
+    label { display: block; margin-bottom: 6px; font-size: 14px; color: #1f2d3d; }
+    input {
+      width: 100%; padding: 10px 12px; margin-bottom: 16px;
+      border: 1px solid #cfd6df; border-radius: 8px; font-size: 15px;
+    }
+    input:focus { outline: none; border-color: #3b7ddd; }
+    button {
+      width: 100%; padding: 12px; border: none; border-radius: 8px;
+      background: #3b7ddd; color: #fff; font-size: 16px; cursor: pointer;
+    }
+    button:disabled { background: #9db9e3; cursor: not-allowed; }
+    #msg { margin-top: 14px; text-align: center; font-size: 14px; color: #d93025; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>College Quiz System</h2>
+    <p class="sub">Enter Roll Number and Password</p>
+
+    <label for="roll">Roll Number</label>
+    <input id="roll" type="text" autocomplete="username" autofocus>
+
+    <label for="pass">Password</label>
+    <input id="pass" type="password" autocomplete="current-password">
+
+    <button id="btn" onclick="login()">Login</button>
+    <div id="msg"></div>
+  </div>
+
+  <script>
+    const msg = document.getElementById('msg');
+    const btn = document.getElementById('btn');
+
+    // Enter dabane par bhi login ho
+    document.addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+
+    async function login() {
+      const roll_no = document.getElementById('roll').value.trim();
+      const password = document.getElementById('pass').value;
+
+      if (!roll_no || !password) {
+        msg.textContent = 'Roll number aur password dono daalo';
+        return;
+      }
+
+      btn.disabled = true;
+      msg.textContent = '';
+
+      try {
+        const res = await fetch('api/auth/login.php', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({roll_no, password})
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          window.location.href = data.user.role === 'admin' ? 'admin.html' : 'student.html';
+        } else {
+          msg.textContent = data.message || 'Login fail ho gaya';
+          btn.disabled = false;
+        }
+      } catch (e) {
+        msg.textContent = 'Server se connect nahi ho paya';
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

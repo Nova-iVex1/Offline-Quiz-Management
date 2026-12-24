@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Dashboard</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #eef2f7; color: #1f2d3d; }
+    header {
+      background: #3b7ddd; color: #fff; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h2 { margin: 0; font-size: 20px; }
+    header button {
+      background: #fff; color: #3b7ddd; border: none;
+      padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px;
+    }
+    main { max-width: 800px; margin: 24px auto; padding: 0 16px; }
+    .quiz {
+      background: #fff; padding: 18px 20px; margin-bottom: 14px;
+      border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .quiz h3 { margin: 0 0 4px; }
+    .quiz .meta { font-size: 14px; color: #6b7785; }
+    .btn {
+      padding: 10px 20px; border-radius: 8px; border: none;
+      background: #3b7ddd; color: #fff; font-size: 15px;
+      text-decoration: none; white-space: nowrap; cursor: pointer;
+    }
+    .btn.resume { background: #e8890c; }
+    .done { font-weight: bold; color: #1e8e3e; white-space: nowrap; }
+    #empty { text-align: center; color: #6b7785; padding: 40px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2 id="welcome">Student Dashboard</h2>
+    <button onclick="logout()">Logout</button>
+  </header>
+
+  <main>
+    <h3>Available Quizzes</h3>
+    <div id="list"><div id="empty">Loading...</div></div>
+  </main>
+
+  <script>
+    async function init() {
+      // 1. Login check
+      const meRes = await fetch('api/auth/me.php');
+      if (meRes.status === 401) { location.href = 'login.html'; return; }
+      const me = (await meRes.json()).user;
+      if (me.role !== 'student') { location.href = 'login.html'; return; }
+      document.getElementById('welcome').textContent = 'Welcome, ' + me.name;
+
+      // 2. Quizzes ki list
+      const res = await fetch('api/student/list_quizzes.php');
+      const data = await res.json();
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+
+      if (!data.quizzes || data.quizzes.length === 0) {
+        list.innerHTML = '<div id="empty">Abhi koi quiz available nahi hai.</div>';
+        return;
+      }
+
+      data.quizzes.forEach(q => {
+        const card = document.createElement('div');
+        card.className = 'quiz';
+
+        const info = document.createElement('div');
+        const title = document.createElement('h3');
+        title.textContent = q.title;
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = 'Time: ' + q.duration_minutes + ' minute';
+        info.append(title, meta);
+
+        let action;
+        if (q.attempt_status === 'submitted') {
+          action = document.createElement('div');
+          action.className = 'done';
+          action.textContent = 'Done: ' + q.score + ' / ' + q.total_marks;
+        } else {
+          action = document.createElement('a');
+          action.className = 'btn' + (q.attempt_status === 'in_progress' ? ' resume' : '');
+          action.textContent = q.attempt_status === 'in_progress' ? 'Resume Quiz' : 'Start Quiz';
+          action.href = 'quiz.html?id=' + q.id;
+        }
+
+        card.append(info, action);
+        list.appendChild(card);
+      });
+    }
+
+    async function logout() {
+      await fetch('api/auth/logout.php', {method: 'POST'});
+      location.href = 'login.html';
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,10 +1,11 @@
 <?php
+// Use Indian Standard Time so PHP and MySQL always agree
 date_default_timezone_set('Asia/Kolkata');
 
 $DB_HOST = '127.0.0.1';
 $DB_NAME = 'quiz_db';
 $DB_USER = 'root';
-$DB_PASS = '';   // XAMPP me default password khali hota hai
+$DB_PASS = '';   // XAMPP default: empty password
 
 try {
     $pdo = new PDO(

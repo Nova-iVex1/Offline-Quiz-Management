@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <h3>Results Test</h3>
+  <button onclick="call('api/auth/login.php', 'POST', {roll_no:'admin', password:'admin123'})">1. Admin Login</button>
+  <button onclick="call('api/admin/results.php?quiz_id=1', 'GET')">2. Quiz 1 ke Results</button>
+  <button onclick="call('api/auth/logout.php', 'POST', {})">3. Logout</button>
+  <button onclick="call('api/auth/login.php', 'POST', {roll_no:'101', password:'1234'})">4. Student Login</button>
+  <pre id="out"></pre>
+
+  <script>
+    async function call(url, method, body) {
+      const opts = {method};
+      if (method === 'POST') {
+        opts.headers = {'Content-Type': 'application/json'};
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(url, opts);
+      const text = await res.text();
+      document.getElementById('out').textContent = 'HTTP ' + res.status + '\n\n' + text;
+    }
+  </script>
+</body>
+</html>
