@@ -9,9 +9,10 @@ $duration = (int)($d['duration_minutes'] ?? 30);
 $active = !empty($d['is_active']) ? 1 : 0;
 
 if ($title === '' || $duration < 1) {
-    respond(['success' => false, 'message' => 'Title aur valid duration chahiye'], 422);
+    respond(['success' => false, 'message' => 'A title and a valid duration are required'], 422);
 }
 
 $stmt = $pdo->prepare("INSERT INTO quizzes (title, duration_minutes, is_active, created_by) VALUES (?,?,?,?)");
 $stmt->execute([$title, $duration, $active, $admin['id']]);
+
 respond(['success' => true, 'quiz_id' => (int)$pdo->lastInsertId()]);

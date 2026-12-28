@@ -9,7 +9,7 @@ $roll = trim($d['roll_no'] ?? '');
 $pass = $d['password'] ?? '';
 
 if ($name === '' || $roll === '' || strlen($pass) < 4) {
-    respond(['success' => false, 'message' => 'Name, roll_no aur password (min 4 characters) zaruri hai'], 422);
+    respond(['success' => false, 'message' => 'Name, roll number and a password (min 4 characters) are required'], 422);
 }
 
 try {
@@ -17,5 +17,5 @@ try {
     $stmt->execute([$name, $roll, password_hash($pass, PASSWORD_DEFAULT)]);
     respond(['success' => true, 'id' => (int)$pdo->lastInsertId()]);
 } catch (PDOException $e) {
-    respond(['success' => false, 'message' => 'Ye roll number pehle se exist karta hai'], 409);
+    respond(['success' => false, 'message' => 'This roll number already exists'], 409);
 }

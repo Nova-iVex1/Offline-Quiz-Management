@@ -4,16 +4,16 @@ require_post();
 require_login('admin');
 
 $d = input();
-$required = ['quiz_id','question_text','option_a','option_b','option_c','option_d','correct_option'];
+$required = ['quiz_id', 'question_text', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_option'];
 foreach ($required as $f) {
     if (!isset($d[$f]) || trim((string)$d[$f]) === '') {
-        respond(['success' => false, 'message' => "$f missing hai"], 422);
+        respond(['success' => false, 'message' => "$f is missing"], 422);
     }
 }
 
 $correct = strtoupper($d['correct_option']);
-if (!in_array($correct, ['A','B','C','D'], true)) {
-    respond(['success' => false, 'message' => 'correct_option A/B/C/D hona chahiye'], 422);
+if (!in_array($correct, ['A', 'B', 'C', 'D'], true)) {
+    respond(['success' => false, 'message' => 'correct_option must be A, B, C or D'], 422);
 }
 
 $stmt = $pdo->prepare("INSERT INTO questions

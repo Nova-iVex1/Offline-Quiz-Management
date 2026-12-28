@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -74,21 +74,38 @@
     const storeKey = () => 'quiz_answers_' + attemptId;
 
     async function init() {
-      // 1. Login check
+      // A quiz id is required in the address (quiz.html?id=2)
+      if (!quizId) { location.href = 'student.html'; return; }
+
+      // 1. Make sure a student is logged in
       const meRes = await fetch('api/auth/me.php');
       if (meRes.status === 401) { location.href = 'login.html'; return; }
       const me = (await meRes.json()).user;
       if (me.role !== 'student') { location.href = 'login.html'; return; }
 
-      // 2. Quiz shuru karo
-      const res = await fetch('api/student/start_quiz.php', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({quiz_id: Number(quizId)})
-      });
-      const data = await res.json();
+      // 2. Start the quiz (or resume it after a refresh)
+      let data;
+      try {
+        const res = await fetch('api/student/start_quiz.php', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({quiz_id: Number(quizId)})
+        });
+        data = await res.json();
+      } catch (e) {
+        alert('Could not connect to the server');
+        location.href = 'student.html';
+        return;
+      }
+
       if (!data.success) {
-        alert(data.message || 'Quiz start nahi ho paya');
+        alert(data.message || 'Could not start the quiz');
+        location.href = 'student.html';
+        return;
+      }
+
+      if (!data.questions || data.questions.length === 0) {
+        alert('This quiz has no questions yet');
         location.href = 'student.html';
         return;
       }
@@ -98,7 +115,7 @@
       renderQuestions(data.questions);
       restoreAnswers();
 
-      // Server ka bacha hua time, isi se countdown chalega
+      // The countdown is based on the remaining time sent by the server
       deadline = Date.now() + data.remaining_seconds * 1000;
       tick();
       timerInt = setInterval(tick, 500);
@@ -138,10 +155,11 @@
       return answers;
     }
 
-    // Page refresh ho jaye to bhi selected answers bache rahein
+    // Keep selected answers if the page is refreshed
     function saveAnswers() {
       try { sessionStorage.setItem(storeKey(), JSON.stringify(collectAnswers())); } catch (e) {}
     }
+
     function restoreAnswers() {
       try {
         const saved = JSON.parse(sessionStorage.getItem(storeKey()) || '{}');
@@ -162,7 +180,7 @@
 
       if (left === 0) {
         clearInterval(timerInt);
-        submitQuiz(true);   // time khatam: auto submit
+        submitQuiz(true);   // time is over: submit automatically
       }
     }
 
@@ -201,7 +219,7 @@
       } catch (e) {
         submitting = false;
         document.getElementById('submitBtn').disabled = false;
-        document.getElementById('err').textContent = e.message + '. Again press Submit.';
+        document.getElementById('err').textContent = e.message + '. Please press Submit again.';
       }
     }
 
@@ -211,7 +229,7 @@
       document.getElementById('scoreText').textContent = data.score + ' / ' + data.total_marks;
       if (data.late_submission) {
         document.getElementById('lateMsg').textContent =
-          'Time khatam hone ke baad submit hua, isliye answers count nahi hue.';
+          'Submitted after the time was over, so your answers were not counted.';
       }
     }
 

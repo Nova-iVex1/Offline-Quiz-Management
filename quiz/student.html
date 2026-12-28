@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -47,21 +47,27 @@
 
   <script>
     async function init() {
-      // 1. Login check
+      // 1. Make sure a student is logged in
       const meRes = await fetch('api/auth/me.php');
       if (meRes.status === 401) { location.href = 'login.html'; return; }
       const me = (await meRes.json()).user;
       if (me.role !== 'student') { location.href = 'login.html'; return; }
       document.getElementById('welcome').textContent = 'Welcome, ' + me.name;
 
-      // 2. Quizzes ki list
-      const res = await fetch('api/student/list_quizzes.php');
-      const data = await res.json();
+      // 2. Load the list of quizzes
       const list = document.getElementById('list');
+      let data;
+      try {
+        const res = await fetch('api/student/list_quizzes.php');
+        data = await res.json();
+      } catch (e) {
+        list.innerHTML = '<div id="empty">Could not load quizzes. Please refresh the page.</div>';
+        return;
+      }
       list.innerHTML = '';
 
       if (!data.quizzes || data.quizzes.length === 0) {
-        list.innerHTML = '<div id="empty">Abhi koi quiz available nahi hai.</div>';
+        list.innerHTML = '<div id="empty">No quizzes are available right now.</div>';
         return;
       }
 
@@ -74,14 +80,15 @@
         title.textContent = q.title;
         const meta = document.createElement('div');
         meta.className = 'meta';
-        meta.textContent = 'Time: ' + q.duration_minutes + ' minute';
+        meta.textContent = 'Time limit: ' + q.duration_minutes + ' minutes';
         info.append(title, meta);
 
+        // Show a score if finished, otherwise a Start / Resume button
         let action;
         if (q.attempt_status === 'submitted') {
           action = document.createElement('div');
           action.className = 'done';
-          action.textContent = 'Done: ' + q.score + ' / ' + q.total_marks;
+          action.textContent = 'Completed: ' + q.score + ' / ' + q.total_marks;
         } else {
           action = document.createElement('a');
           action.className = 'btn' + (q.attempt_status === 'in_progress' ? ' resume' : '');

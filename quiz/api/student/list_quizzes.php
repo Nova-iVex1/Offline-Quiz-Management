@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../includes/helpers.php';
 $user = require_login('student');
 
+// Active quizzes, plus this student's attempt status for each
 $stmt = $pdo->prepare("
   SELECT q.id, q.title, q.duration_minutes,
          a.status AS attempt_status, a.score, a.total_marks

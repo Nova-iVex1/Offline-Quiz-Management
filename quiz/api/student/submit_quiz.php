@@ -7,6 +7,7 @@ $d = input();
 $attemptId = (int)($d['attempt_id'] ?? 0);
 $answers = is_array($d['answers'] ?? null) ? $d['answers'] : [];
 
+// The attempt must belong to the logged-in student
 $a = $pdo->prepare("SELECT a.*, q.duration_minutes
                     FROM attempts a
                     JOIN quizzes q ON q.id = a.quiz_id
@@ -15,13 +16,13 @@ $a->execute([$attemptId, $user['id']]);
 $attempt = $a->fetch();
 
 if (!$attempt) {
-    respond(['success' => false, 'message' => 'Attempt nahi mila'], 404);
+    respond(['success' => false, 'message' => 'Attempt not found'], 404);
 }
 if ($attempt['status'] === 'submitted') {
-    respond(['success' => false, 'message' => 'Ye quiz already submit ho chuka hai'], 409);
+    respond(['success' => false, 'message' => 'This quiz has already been submitted'], 409);
 }
 
-// Time limit check (15 second ki grace)
+// Time limit check (with a 15 second grace period)
 $deadline = strtotime($attempt['started_at']) + $attempt['duration_minutes'] * 60 + 15;
 $late = time() > $deadline;
 
@@ -41,10 +42,11 @@ try {
     foreach ($questions as $q) {
         $total += $q['marks'];
         $sel = strtoupper((string)($answers[$q['id']] ?? ''));
-        if (!in_array($sel, ['A','B','C','D'], true)) {
+        if (!in_array($sel, ['A', 'B', 'C', 'D'], true)) {
             $sel = null;
         }
 
+        // Late submissions are not graded
         if (!$late) {
             $ins->execute([$attemptId, $q['id'], $sel]);
             if ($sel === $q['correct_option']) {
@@ -61,7 +63,7 @@ try {
     $pdo->commit();
 } catch (Exception $e) {
     $pdo->rollBack();
-    respond(['success' => false, 'message' => 'Submit nahi ho paya'], 500);
+    respond(['success' => false, 'message' => 'Could not submit the quiz'], 500);
 }
 
 respond([
