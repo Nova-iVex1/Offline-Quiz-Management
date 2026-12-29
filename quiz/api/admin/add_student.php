@@ -6,10 +6,13 @@ require_login('admin');
 $d = input();
 $name = trim($d['name'] ?? '');
 $roll = trim($d['roll_no'] ?? '');
-$pass = $d['password'] ?? '';
+$pass = (string)($d['password'] ?? '');
 
 if ($name === '' || $roll === '' || strlen($pass) < 4) {
     respond(['success' => false, 'message' => 'Name, roll number and a password (min 4 characters) are required'], 422);
+}
+if (mb_strlen($name) > 100 || mb_strlen($roll) > 50) {
+    respond(['success' => false, 'message' => 'Name can have at most 100 characters and roll number at most 50'], 422);
 }
 
 try {

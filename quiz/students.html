@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage Students</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #eef2f7; color: #1f2d3d; }
+    header {
+      background: #2c3e63; color: #fff; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h2 { margin: 0; font-size: 20px; }
+    header a { color: #fff; text-decoration: none; font-size: 14px; }
+    main { max-width: 950px; margin: 24px auto; padding: 0 16px 40px; }
+    .card {
+      background: #fff; padding: 20px; margin-bottom: 20px;
+      border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+    }
+    .card h3 { margin: 0 0 14px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; flex: 1; min-width: 160px; }
+    .field label { font-size: 13px; margin-bottom: 4px; color: #6b7785; }
+    .field input {
+      padding: 9px 12px; border: 1px solid #cfd6df; border-radius: 8px; font-size: 15px;
+    }
+    button.primary {
+      padding: 10px 20px; border: none; border-radius: 8px;
+      background: #3b7ddd; color: #fff; font-size: 15px; cursor: pointer;
+    }
+    button.primary:disabled { background: #9db9e3; cursor: not-allowed; }
+    #formMsg { margin-top: 10px; font-size: 14px; min-height: 18px; }
+    #formMsg.ok { color: #1e8e3e; }
+    #formMsg.error { color: #d93025; }
+    .listhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .listhead input {
+      padding: 8px 12px; border: 1px solid #cfd6df; border-radius: 8px; font-size: 14px; min-width: 220px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e6eaf0; font-size: 14px; }
+    th { color: #6b7785; font-weight: 600; }
+    button.small {
+      padding: 6px 12px; border: 1px solid #cfd6df; border-radius: 6px;
+      background: #fff; cursor: pointer; font-size: 13px;
+    }
+    button.small:hover { background: #f3f7fc; }
+    #empty { text-align: center; color: #6b7785; padding: 24px 0; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2 id="heading">Manage Students</h2>
+    <a href="admin.html">&larr; Back to dashboard</a>
+  </header>
+
+  <main>
+    <div class="card">
+      <h3>Add a Student</h3>
+      <div class="row">
+        <div class="field">
+          <label for="name">Full name</label>
+          <input id="name" type="text" maxlength="100">
+        </div>
+        <div class="field">
+          <label for="roll">Roll number</label>
+          <input id="roll" type="text" maxlength="50">
+        </div>
+        <div class="field">
+          <label for="pass">Password (min 4 characters)</label>
+          <input id="pass" type="text" maxlength="100">
+        </div>
+        <button id="addBtn" class="primary" onclick="addStudent()">Add Student</button>
+      </div>
+      <div id="formMsg"></div>
+    </div>
+
+    <div class="card">
+      <div class="listhead">
+        <h3 id="listTitle">Students</h3>
+        <input id="search" type="text" placeholder="Search by name or roll number" oninput="renderList()">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Roll No.</th>
+              <th>Name</th>
+              <th>Quizzes completed</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty">Loading...</div>
+    </div>
+  </main>
+
+  <script>
+    let students = [];
+
+    async function init() {
+      // Make sure an admin is logged in
+      const meRes = await fetch('api/auth/me.php');
+      if (meRes.status === 401) { location.href = 'login.html'; return; }
+      const me = (await meRes.json()).user;
+      if (me.role !== 'admin') { location.href = 'login.html'; return; }
+
+      loadStudents();
+    }
+
+    async function loadStudents() {
+      const empty = document.getElementById('empty');
+      try {
+        const res = await fetch('api/admin/list_students.php');
+        const data = await res.json();
+        students = data.students || [];
+      } catch (e) {
+        empty.textContent = 'Could not load students. Please refresh the page.';
+        empty.style.display = 'block';
+        return;
+      }
+      renderList();
+    }
+
+    function renderList() {
+      const tbody = document.getElementById('tbody');
+      const empty = document.getElementById('empty');
+      const term = document.getElementById('search').value.trim().toLowerCase();
+
+      const shown = students.filter(s =>
+        s.name.toLowerCase().includes(term) || s.roll_no.toLowerCase().includes(term)
+      );
+
+      document.getElementById('listTitle').textContent = 'Students (' + students.length + ')';
+      tbody.innerHTML = '';
+
+      if (shown.length === 0) {
+        empty.textContent = students.length === 0
+          ? 'No students yet. Add your first student above.'
+          : 'No students match your search.';
+        empty.style.display = 'block';
+        return;
+      }
+      empty.style.display = 'none';
+
+      shown.forEach(s => {
+        const tr = document.createElement('tr');
+        [s.roll_no, s.name, s.quizzes_taken].forEach(value => {
+          const td = document.createElement('td');
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+
+        const actionTd = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.className = 'small';
+        btn.textContent = 'Reset Password';
+        btn.addEventListener('click', () => resetPassword(s));
+        actionTd.appendChild(btn);
+        tr.appendChild(actionTd);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function addStudent() {
+      const msg = document.getElementById('formMsg');
+      const btn = document.getElementById('addBtn');
+      const name = document.getElementById('name').value.trim();
+      const roll_no = document.getElementById('roll').value.trim();
+      const password = document.getElementById('pass').value;
+
+      msg.className = '';
+      msg.textContent = '';
+
+      if (!name || !roll_no) {
+        msg.className = 'error';
+        msg.textContent = 'Please enter the name and roll number';
+        return;
+      }
+      if (password.length < 4) {
+        msg.className = 'error';
+        msg.textContent = 'Password must be at least 4 characters';
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        const res = await fetch('api/admin/add_student.php', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({name, roll_no, password})
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          ['name', 'roll', 'pass'].forEach(id => document.getElementById(id).value = '');
+          msg.className = 'ok';
+          msg.textContent = 'Student added: ' + roll_no;
+          loadStudents();
+        } else {
+          msg.className = 'error';
+          msg.textContent = data.message || 'Could not add the student';
+        }
+      } catch (e) {
+        msg.className = 'error';
+        msg.textContent = 'Could not connect to the server';
+      }
+      btn.disabled = false;
+    }
+
+    async function resetPassword(student) {
+      const password = prompt('Enter a new password for ' + student.name + ' (' + student.roll_no + '):');
+      if (password === null) return;   // cancelled
+
+      if (password.length < 4) {
+        alert('Password must be at least 4 characters');
+        return;
+      }
+
+      try {
+        const res = await fetch('api/admin/reset_password.php', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({user_id: student.id, password})
+        });
+        const data = await res.json();
+        alert(data.success ? 'Password updated' : (data.message || 'Could not update the password'));
+      } catch (e) {
+        alert('Could not connect to the server');
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
