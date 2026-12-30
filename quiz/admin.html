@@ -325,7 +325,11 @@
                 qLink.className = 'small';
                 qLink.textContent = 'Questions';
                 qLink.href = 'questions.html?id=' + q.id;
-                actionTd.append(qLink, ' ', btn);
+                const rLink = document.createElement('a');
+                rLink.className = 'small';
+                rLink.textContent = 'Results';
+                rLink.href = 'results.html?id=' + q.id;
+                actionTd.append(qLink, ' ', rLink, ' ', btn);
                 tr.appendChild(actionTd);
 
                 tbody.appendChild(tr);

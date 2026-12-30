@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quiz Results</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #eef2f7; color: #1f2d3d; }
+    header {
+      background: #2c3e63; color: #fff; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h2 { margin: 0; font-size: 20px; }
+    header a { color: #fff; text-decoration: none; font-size: 14px; }
+    main { max-width: 1000px; margin: 24px auto; padding: 0 16px 40px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat {
+      background: #fff; padding: 16px; border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07); text-align: center;
+    }
+    .stat .num { font-size: 26px; font-weight: bold; color: #3b7ddd; }
+    .stat .label { font-size: 13px; color: #6b7785; margin-top: 4px; }
+    .card {
+      background: #fff; padding: 20px; border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+    }
+    .listhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+    .listhead h3 { margin: 0; }
+    .tools { display: flex; gap: 10px; flex-wrap: wrap; }
+    .tools input {
+      padding: 8px 12px; border: 1px solid #cfd6df; border-radius: 8px; font-size: 14px; min-width: 220px;
+    }
+    button.primary {
+      padding: 9px 18px; border: none; border-radius: 8px;
+      background: #1e8e3e; color: #fff; font-size: 14px; cursor: pointer;
+    }
+    button.primary:disabled { background: #8fc9a0; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e6eaf0; font-size: 14px; }
+    th { color: #6b7785; font-weight: 600; }
+    .badge { padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+    .badge.done { background: #d9f2e0; color: #1e8e3e; }
+    .badge.prog { background: #fff4e0; color: #8a5a00; }
+    #empty { text-align: center; color: #6b7785; padding: 24px 0; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2 id="heading">Quiz Results</h2>
+    <a href="admin.html">&larr; Back to dashboard</a>
+  </header>
+
+  <main>
+    <div class="stats">
+      <div class="stat"><div class="num" id="sSubmitted">-</div><div class="label">Submitted</div></div>
+      <div class="stat"><div class="num" id="sProgress">-</div><div class="label">In progress</div></div>
+      <div class="stat"><div class="num" id="sNot">-</div><div class="label">Not attempted</div></div>
+      <div class="stat"><div class="num" id="sAvg">-</div><div class="label">Average</div></div>
+      <div class="stat"><div class="num" id="sHigh">-</div><div class="label">Highest</div></div>
+      <div class="stat"><div class="num" id="sLow">-</div><div class="label">Lowest</div></div>
+    </div>
+
+    <div class="card">
+      <div class="listhead">
+        <h3>Student Results</h3>
+        <div class="tools">
+          <input id="search" type="text" placeholder="Search by name or roll number" oninput="renderTable()">
+          <button id="csvBtn" class="primary" onclick="downloadCsv()" disabled>Download CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Roll No.</th>
+              <th>Name</th>
+              <th>Score</th>
+              <th>Percentage</th>
+              <th>Status</th>
+              <th>Submitted at</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty">Loading...</div>
+    </div>
+  </main>
+
+  <script>
+    const quizId = new URLSearchParams(location.search).get('id');
+    let quiz = null;
+    let rows = [];   // results with rank and percentage added
+
+    async function init() {
+      if (!quizId) { location.href = 'admin.html'; return; }
+
+      // Make sure an admin is logged in
+      const meRes = await fetch('api/auth/me.php');
+      if (meRes.status === 401) { location.href = 'login.html'; return; }
+      const me = (await meRes.json()).user;
+      if (me.role !== 'admin') { location.href = 'login.html'; return; }
+
+      let data;
+      try {
+        const res = await fetch('api/admin/results.php?quiz_id=' + encodeURIComponent(quizId));
+        data = await res.json();
+      } catch (e) {
+        showEmpty('Could not load results. Please refresh the page.');
+        return;
+      }
+
+      if (!data.success) {
+        alert(data.message || 'Could not load the results');
+        location.href = 'admin.html';
+        return;
+      }
+
+      quiz = data.quiz;
+      document.getElementById('heading').textContent = 'Results: ' + quiz.title;
+      document.title = 'Results - ' + quiz.title;
+
+      prepareRows(data.results);
+      renderStats(data.total_students);
+      renderTable();
+      document.getElementById('csvBtn').disabled = rows.length === 0;
+    }
+
+    // Add percentage and rank (students with equal scores share a rank)
+    function prepareRows(results) {
+      let rank = 0, position = 0, lastScore = null;
+      rows = results.map(r => {
+        const submitted = r.status === 'submitted';
+        const total = Number(r.total_marks) || 0;
+        const score = submitted ? Number(r.score) : null;
+        const pct = submitted && total > 0 ? Math.round((score * 100) / total) : null;
+
+        let shownRank = '';
+        if (submitted) {
+          position++;
+          if (score !== lastScore) { rank = position; lastScore = score; }
+          shownRank = rank;
+        }
+        return {...r, submitted, score, total, pct, rank: shownRank};
+      });
+    }
+
+    function renderStats(totalStudents) {
+      const done = rows.filter(r => r.submitted);
+      const inProgress = rows.length - done.length;
+      const pcts = done.map(r => r.pct).filter(p => p !== null);
+
+      document.getElementById('sSubmitted').textContent = done.length;
+      document.getElementById('sProgress').textContent = inProgress;
+      document.getElementById('sNot').textContent = Math.max(0, totalStudents - rows.length);
+
+      if (pcts.length === 0) {
+        ['sAvg', 'sHigh', 'sLow'].forEach(id => document.getElementById(id).textContent = '-');
+      } else {
+        const avg = pcts.reduce((a, b) => a + b, 0) / pcts.length;
+        document.getElementById('sAvg').textContent = avg.toFixed(1) + '%';
+        document.getElementById('sHigh').textContent = Math.max(...pcts) + '%';
+        document.getElementById('sLow').textContent = Math.min(...pcts) + '%';
+      }
+    }
+
+    function showEmpty(text) {
+      const empty = document.getElementById('empty');
+      empty.textContent = text;
+      empty.style.display = 'block';
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('tbody');
+      const empty = document.getElementById('empty');
+      const term = document.getElementById('search').value.trim().toLowerCase();
+
+      const shown = rows.filter(r =>
+        r.name.toLowerCase().includes(term) || r.roll_no.toLowerCase().includes(term)
+      );
+
+      tbody.innerHTML = '';
+      if (shown.length === 0) {
+        showEmpty(rows.length === 0
+          ? 'No student has started this quiz yet.'
+          : 'No students match your search.');
+        return;
+      }
+      empty.style.display = 'none';
+
+      shown.forEach(r => {
+        const tr = document.createElement('tr');
+
+        const cells = [
+          r.rank,
+          r.roll_no,
+          r.name,
+          r.submitted ? r.score + ' / ' + r.total : '-',
+          r.pct !== null ? r.pct + '%' : '-'
+        ];
+        cells.forEach(value => {
+          const td = document.createElement('td');
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+
+        const statusTd = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + (r.submitted ? 'done' : 'prog');
+        badge.textContent = r.submitted ? 'Submitted' : 'In progress';
+        statusTd.appendChild(badge);
+        tr.appendChild(statusTd);
+
+        const timeTd = document.createElement('td');
+        timeTd.textContent = r.submitted_at || '-';
+        tr.appendChild(timeTd);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Build a CSV file in the browser (works fully offline)
+    function csvCell(value) {
+      let text = String(value === null || value === undefined ? '' : value);
+      // Stop spreadsheet programs from running text that starts like a formula
+      if (/^[=+\-@]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    }
+
+    function downloadCsv() {
+      const header = ['Rank', 'Roll No', 'Name', 'Score', 'Total Marks', 'Percentage', 'Status', 'Started At', 'Submitted At'];
+      const lines = [header.map(csvCell).join(',')];
+
+      rows.forEach(r => {
+        lines.push([
+          r.rank,
+          r.roll_no,
+          r.name,
+          r.submitted ? r.score : '',
+          r.total,
+          r.pct !== null ? r.pct + '%' : '',
+          r.submitted ? 'Submitted' : 'In progress',
+          r.started_at,
+          r.submitted_at || ''
+        ].map(csvCell).join(','));
+      });
+
+      // The BOM at the start helps Excel read the file correctly
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const safeTitle = quiz.title.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '') || 'quiz';
+      link.href = url;
+      link.download = safeTitle + '_results.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    init();
+  </script>
+</body>
+</html>
